@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { FolderOpen, Upload, X, AlertCircle, CheckCircle2 } from 'lucide-react';
 import type { AssetDefinition, GuidePointsMap, WorkshopProject } from '../types/project';
 import {
+  type DurationUnitOption,
   createSequenceAsset,
   parseAssetAtlasJson,
   parseGuidePointsJson,
@@ -11,7 +12,10 @@ import {
 interface ImportModalProps {
   open: boolean;
   onClose: () => void;
-  onImportAsset: (asset: AssetDefinition, autoGuides: GuidePointsMap) => void;
+  /** When set, newly imported actions merge directly into this existing character/monster asset */
+  targetAssetId?: string | null;
+  targetAssetName?: string | null;
+  onImportAsset: (asset: AssetDefinition, autoGuides: GuidePointsMap, mergeIntoAssetId?: string) => void;
   onImportBackground: (filename: string, dataUrl: string) => void;
   onImportGuides: (guides: GuidePointsMap) => void;
   onImportProject: (project: WorkshopProject) => void;
@@ -44,9 +48,31 @@ function getImageSize(dataUrl: string): Promise<{ width: number; height: number 
   });
 }
 
+function dedupeWarnings(warnings: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const w of warnings) {
+    const trimmed = w.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    out.push(trimmed);
+    if (out.length >= 4) break;
+  }
+  return out;
+}
+
+function formatUnitLabel(unit?: string): string {
+  if (unit === 'ms') return '毫秒';
+  if (unit === 'seconds') return '秒';
+  if (unit === 'fps_fallback') return '按默认帧率';
+  return '兼容帧率';
+}
+
 export const ImportModal: React.FC<ImportModalProps> = ({
   open,
   onClose,
+  targetAssetId,
+  targetAssetName,
   onImportAsset,
   onImportBackground,
   onImportGuides,
@@ -54,20 +80,48 @@ export const ImportModal: React.FC<ImportModalProps> = ({
 }) => {
   const [mode, setMode] = useState<'atlas' | 'sequence' | 'bg' | 'guides' | 'project'>('atlas');
   const [assetId, setAssetId] = useState('unit_custom');
-  const [assetName, setAssetName] = useState('原版导入素材');
+  const [assetName, setAssetName] = useState('导入素材');
   const [category, setCategory] = useState<AssetDefinition['category']>('character');
   const [actionName, setActionName] = useState('action1');
   const [fps, setFps] = useState(30);
+  const [durationUnit, setDurationUnit] = useState<DurationUnitOption>('auto');
   const [atlasPng, setAtlasPng] = useState<File | null>(null);
   const [atlasJson, setAtlasJson] = useState<File | null>(null);
   const [seqFiles, setSeqFiles] = useState<File[]>([]);
-  const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [seqJson, setSeqJson] = useState<File | null>(null);
+  const [statusMsg, setStatusMsg] = useState<{
+    type: 'ok' | 'err';
+    title: string;
+    details?: string[];
+  } | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setStatusMsg(null);
+    if (targetAssetId) {
+      setAssetId(targetAssetId);
+      setAssetName(targetAssetName || targetAssetId);
+      setMode('sequence');
+    }
+  }, [open, targetAssetId, targetAssetName]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
 
   if (!open) return null;
 
   const handleAtlasSubmit = async () => {
     if (!atlasPng) {
-      setStatusMsg({ type: 'err', text: '请选择动作图集 PNG 文件' });
+      setStatusMsg({ type: 'err', title: '请选择图集图片' });
       return;
     }
     try {
@@ -79,13 +133,13 @@ export const ImportModal: React.FC<ImportModalProps> = ({
         rawJson = JSON.parse(text);
       }
       const id = assetId.trim() || atlasPng.name.replace(/\.[^.]+$/, '');
-      const parsed = parseAssetAtlasJson(rawJson, id, dims.width, dims.height);
+      const parsed = parseAssetAtlasJson(rawJson, id, dims.width, dims.height, durationUnit);
       const asset: AssetDefinition = {
         id,
         name: assetName.trim() || id,
         category,
         sourceType: 'imported',
-        sourceLabel: '本地原版导入',
+        sourceLabel: '本地导入',
         atlasPath: `assets/${atlasPng.name}`,
         jsonPath: atlasJson ? `assets/${atlasJson.name}` : `assets/${id}.json`,
         atlasDataUrl: dataUrl,
@@ -93,21 +147,21 @@ export const ImportModal: React.FC<ImportModalProps> = ({
         atlasHeight: dims.height,
         actions: parsed.actions,
       };
-      onImportAsset(asset, parsed.autoGuides);
+      onImportAsset(asset, parsed.autoGuides, targetAssetId || undefined);
       setStatusMsg({
         type: 'ok',
-        text: `已导入「${asset.name}」（${Object.keys(parsed.actions).length} 个动作）。${
-          parsed.warnings.length ? `提示：${parsed.warnings[0]}` : ''
-        }`,
+        title: `已导入「${asset.name}」（${Object.keys(parsed.actions).length} 个动作，${formatUnitLabel(parsed.detectedUnit)}）`,
+        details: dedupeWarnings(parsed.warnings),
       });
     } catch (err) {
-      setStatusMsg({ type: 'err', text: `导入失败：${String(err)}` });
+      const msg = err instanceof Error ? err.message : String(err);
+      setStatusMsg({ type: 'err', title: '导入失败', details: [msg.slice(0, 240)] });
     }
   };
 
   const handleSequenceSubmit = async () => {
     if (seqFiles.length === 0) {
-      setStatusMsg({ type: 'err', text: '请选择至少一张序列帧 PNG' });
+      setStatusMsg({ type: 'err', title: '请选择至少一张序列帧图片' });
       return;
     }
     try {
@@ -118,20 +172,52 @@ export const ImportModal: React.FC<ImportModalProps> = ({
       }
       const dims = await getImageSize(urls[0]);
       const id = assetId.trim() || 'seq_custom';
+      const safeAction = actionName.trim() || 'default';
+
+      let cellDurationsS: number[] | undefined;
+      let anchor: { x: number; y: number } | undefined;
+      let unit: AssetDefinition['actions'][string]['importedDurationUnit'] = 'fps_fallback';
+      let warnings: string[] = [];
+      let autoGuides: GuidePointsMap = {};
+
+      if (seqJson) {
+        const rawJson = JSON.parse(await readAsText(seqJson));
+        const parsed = parseAssetAtlasJson(rawJson, id, dims.width, dims.height, durationUnit);
+        const matched =
+          parsed.actions[safeAction] || Object.values(parsed.actions)[0];
+        if (matched) {
+          cellDurationsS = matched.cells?.map((c) => c.duration_s) ?? matched.frames.map((f) => f.duration_s ?? 1 / Math.max(1, fps));
+          anchor = matched.anchor;
+          unit = parsed.detectedUnit ?? 'seconds';
+        }
+        warnings = dedupeWarnings(parsed.warnings);
+        autoGuides = parsed.autoGuides;
+      }
+
       const asset = createSequenceAsset(
         id,
         assetName.trim() || id,
         category,
-        actionName.trim() || 'default',
+        safeAction,
         fps,
         dims.width,
         dims.height,
-        urls
+        urls,
+        anchor,
+        cellDurationsS,
+        unit
       );
-      onImportAsset(asset, {});
-      setStatusMsg({ type: 'ok', text: `已导入序列帧「${asset.name}」（共 ${urls.length} 帧）` });
+      onImportAsset(asset, autoGuides, targetAssetId || undefined);
+      setStatusMsg({
+        type: 'ok',
+        title: targetAssetId
+          ? `已添加动作「${safeAction}」（${urls.length} 帧${seqJson ? `，${formatUnitLabel(unit)}` : ''}）`
+          : `已导入「${asset.name}」（${urls.length} 帧${seqJson ? `，${formatUnitLabel(unit)}` : ''}）`,
+        details: warnings.length ? warnings : undefined,
+      });
     } catch (err) {
-      setStatusMsg({ type: 'err', text: `序列帧导入失败：${String(err)}` });
+      const msg = err instanceof Error ? err.message : String(err);
+      setStatusMsg({ type: 'err', title: '导入失败', details: [msg.slice(0, 240)] });
     }
   };
 
@@ -141,55 +227,69 @@ export const ImportModal: React.FC<ImportModalProps> = ({
       if (target === 'bg') {
         const url = await readAsDataUrl(file);
         onImportBackground(`assets/${file.name}`, url);
-        setStatusMsg({ type: 'ok', text: `已更换舞台背景：${file.name}` });
+        setStatusMsg({ type: 'ok', title: `已更换背景：${file.name}` });
       } else if (target === 'guides') {
         const raw = JSON.parse(await readAsText(file));
         const parsed = parseGuidePointsJson(raw);
         onImportGuides(parsed);
-        setStatusMsg({ type: 'ok', text: `已导入自动锚点数据：${file.name}（不会覆盖手工补点）` });
+        setStatusMsg({ type: 'ok', title: `已导入锚点：${file.name}` });
       } else {
         const raw = JSON.parse(await readAsText(file));
         const res = validateImportedProject(raw);
         if (res.error || !res.project) {
-          setStatusMsg({ type: 'err', text: res.error || '工程文件解析失败' });
+          setStatusMsg({ type: 'err', title: res.error || '工程文件解析失败' });
           return;
         }
         onImportProject(res.project);
-        setStatusMsg({ type: 'ok', text: `已打开工程：${res.project.name}` });
         onClose();
       }
     } catch (err) {
-      setStatusMsg({ type: 'err', text: `读取文件失败：${String(err)}` });
+      const msg = err instanceof Error ? err.message : String(err);
+      setStatusMsg({ type: 'err', title: '读取文件失败', details: [msg.slice(0, 240)] });
     }
   };
 
+  const showUnitSelect = mode === 'atlas' || (mode === 'sequence' && Boolean(seqJson));
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="导入素材与工程">
-      <div className="w-full max-w-xl bg-[#181c24] border border-[#2c3340] rounded-lg shadow-2xl overflow-hidden text-slate-200">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-[#262c38]">
-          <div className="flex items-center gap-2 font-medium text-sm">
-            <FolderOpen className="w-4 h-4 text-blue-400" />
-            <span>导入本地原版素材 / 工程文件</span>
+    <div
+      className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="导入素材与工程"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="w-full max-w-xl max-h-[82vh] flex flex-col bg-[#181c24] border border-[#2c3340] rounded-lg shadow-2xl overflow-hidden text-slate-200">
+        {/* Pinned Header */}
+        <div className="flex items-center justify-between px-4 py-3 border-b border-[#262c38] shrink-0">
+          <div className="flex items-center gap-2 font-medium text-sm truncate">
+            <FolderOpen className="w-4 h-4 text-blue-400 shrink-0" />
+            <span className="truncate">
+              {targetAssetId ? `添加动作 · ${targetAssetName || targetAssetId}` : '导入素材 / 工程'}
+            </span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded hover:bg-[#262c38] text-slate-400 hover:text-white"
+            className="p-1 rounded hover:bg-[#262c38] text-slate-400 hover:text-white shrink-0"
             aria-label="关闭导入窗口"
+            title="关闭 (Esc)"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Mode Tabs */}
-        <div className="flex border-b border-[#262c38] px-3 pt-2 gap-1 text-xs overflow-x-auto">
+        <div className="flex border-b border-[#262c38] px-3 pt-2 gap-1 text-xs overflow-x-auto shrink-0">
           {(
             [
               ['atlas', '图集 PNG+JSON'],
-              ['sequence', '序列帧 PNG'],
-              ['bg', '舞台背景图'],
-              ['guides', 'guide_points.json'],
-              ['project', '重新打开工程'],
+              ['sequence', '序列帧 PNG+JSON'],
+              ['bg', '背景图'],
+              ['guides', '锚点 JSON'],
+              ['project', '打开工程'],
             ] as const
           ).map(([k, label]) => (
             <button
@@ -210,20 +310,22 @@ export const ImportModal: React.FC<ImportModalProps> = ({
           ))}
         </div>
 
-        <div className="p-4 space-y-3 text-xs">
+        {/* Scrollable Body */}
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3 text-xs">
           {(mode === 'atlas' || mode === 'sequence') && (
             <div className="grid grid-cols-2 gap-2.5">
               <label className="space-y-1">
-                <span className="text-slate-400">资产 ID (如 unit0010)</span>
+                <span className="text-slate-400">素材 ID</span>
                 <input
                   type="text"
                   value={assetId}
                   onChange={(e) => setAssetId(e.target.value)}
+                  placeholder="如 unit0010"
                   className="w-full bg-[#101319] border border-[#2b3240] rounded px-2.5 py-1.5 font-mono-num"
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-slate-400">显示名称</span>
+                <span className="text-slate-400">名称</span>
                 <input
                   type="text"
                   value={assetName}
@@ -238,17 +340,19 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                   onChange={(e) => setCategory(e.target.value as AssetDefinition['category'])}
                   className="w-full bg-[#101319] border border-[#2b3240] rounded px-2.5 py-1.5"
                 >
-                  <option value="character">角色 (character)</option>
-                  <option value="monster">怪物 (monster)</option>
-                  <option value="fx">特效/投射物 (fx)</option>
-                  <option value="weapon">武器图层 (weapon)</option>
-                  <option value="hit">命中火花 (hit)</option>
+                  <option value="character">角色</option>
+                  <option value="monster">怪物</option>
+                  <option value="fx">特效</option>
+                  <option value="weapon">武器</option>
+                  <option value="hit">命中</option>
                 </select>
               </label>
               <label className="space-y-1">
-                <span className="text-slate-400">默认原版 FPS</span>
+                <span className="text-slate-400">默认帧率 (FPS)</span>
                 <input
                   type="number"
+                  min={1}
+                  max={120}
                   value={fps}
                   onChange={(e) => setFps(Number(e.target.value) || 30)}
                   className="w-full bg-[#101319] border border-[#2b3240] rounded px-2.5 py-1.5 font-mono-num"
@@ -260,9 +364,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({
           {mode === 'atlas' && (
             <div className="space-y-2.5">
               <label className="block p-3 border border-dashed border-[#343d4e] rounded bg-[#12161d] cursor-pointer hover:border-blue-500/60">
-                <div className="flex items-center gap-2 text-slate-200">
-                  <Upload className="w-4 h-4 text-blue-400" />
-                  <span>{atlasPng ? atlasPng.name : '选择动作图集 PNG（必填）'}</span>
+                <div className="flex items-center gap-2 text-slate-200 truncate">
+                  <Upload className="w-4 h-4 text-blue-400 shrink-0" />
+                  <span className="truncate">{atlasPng ? atlasPng.name : '选择图集 PNG（必填）'}</span>
                 </div>
                 <input
                   type="file"
@@ -272,9 +376,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                 />
               </label>
               <label className="block p-3 border border-dashed border-[#343d4e] rounded bg-[#12161d] cursor-pointer hover:border-blue-500/60">
-                <div className="flex items-center gap-2 text-slate-200">
-                  <Upload className="w-4 h-4 text-slate-400" />
-                  <span>{atlasJson ? atlasJson.name : '选择动作描述 JSON（可选，自动读取帧表/锚点/fps）'}</span>
+                <div className="flex items-center gap-2 text-slate-200 truncate">
+                  <Upload className="w-4 h-4 text-slate-400 shrink-0" />
+                  <span className="truncate">{atlasJson ? atlasJson.name : '选择 JSON（可选）'}</span>
                 </div>
                 <input
                   type="file"
@@ -283,13 +387,6 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                   className="hidden"
                 />
               </label>
-              <button
-                type="button"
-                onClick={handleAtlasSubmit}
-                className="w-full py-2 rounded bg-blue-600 hover:bg-blue-500 text-white font-medium"
-              >
-                导入图集到素材库
-              </button>
             </div>
           )}
 
@@ -305,10 +402,10 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                 />
               </label>
               <label className="block p-3 border border-dashed border-[#343d4e] rounded bg-[#12161d] cursor-pointer hover:border-blue-500/60">
-                <div className="flex items-center gap-2 text-slate-200">
-                  <Upload className="w-4 h-4 text-blue-400" />
-                  <span>
-                    {seqFiles.length > 0 ? `已选 ${seqFiles.length} 张 PNG 帧` : '多选序列帧 PNG（按文件名排序）'}
+                <div className="flex items-center gap-2 text-slate-200 truncate">
+                  <Upload className="w-4 h-4 text-blue-400 shrink-0" />
+                  <span className="truncate">
+                    {seqFiles.length > 0 ? `已选 ${seqFiles.length} 张图片` : '多选序列帧 PNG（必填）'}
                   </span>
                 </div>
                 <input
@@ -319,20 +416,63 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                   className="hidden"
                 />
               </label>
-              <button
-                type="button"
-                onClick={handleSequenceSubmit}
-                className="w-full py-2 rounded bg-blue-600 hover:bg-blue-500 text-white font-medium"
-              >
-                导入序列帧到素材库
-              </button>
+              <label className="block p-3 border border-dashed border-[#343d4e] rounded bg-[#12161d] cursor-pointer hover:border-blue-500/60">
+                <div className="flex items-center gap-2 text-slate-200 truncate">
+                  <Upload className="w-4 h-4 text-slate-400 shrink-0" />
+                  <span className="truncate">{seqJson ? seqJson.name : '选择 JSON（可选，读取帧时长/锚点）'}</span>
+                </div>
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={(e) => setSeqJson(e.target.files?.[0] ?? null)}
+                  className="hidden"
+                />
+              </label>
             </div>
+          )}
+
+          {showUnitSelect && (
+            <label className="space-y-1 block">
+              <span className="text-slate-400">JSON 时长单位</span>
+              <select
+                value={durationUnit}
+                onChange={(e) => setDurationUnit(e.target.value as DurationUnitOption)}
+                aria-label="JSON 帧时长单位"
+                data-testid="import-duration-unit"
+                className="w-full bg-[#101319] border border-[#2b3240] rounded px-2.5 py-1.5"
+              >
+                <option value="auto">自动识别</option>
+                <option value="ms">毫秒</option>
+                <option value="seconds">秒</option>
+                <option value="fps_fallback">按默认帧率</option>
+              </select>
+            </label>
+          )}
+
+          {mode === 'atlas' && (
+            <button
+              type="button"
+              onClick={handleAtlasSubmit}
+              className="w-full py-2 rounded bg-blue-600 hover:bg-blue-500 text-white font-medium"
+            >
+              导入
+            </button>
+          )}
+
+          {mode === 'sequence' && (
+            <button
+              type="button"
+              onClick={handleSequenceSubmit}
+              className="w-full py-2 rounded bg-blue-600 hover:bg-blue-500 text-white font-medium"
+            >
+              导入
+            </button>
           )}
 
           {mode === 'bg' && (
             <label className="block p-6 border border-dashed border-[#343d4e] rounded bg-[#12161d] text-center cursor-pointer hover:border-blue-500/60">
               <Upload className="w-6 h-6 mx-auto mb-2 text-blue-400" />
-              <div className="text-slate-200">点击选择舞台背景图（建议 1280×720 PNG/JPG）</div>
+              <div className="text-slate-200">选择舞台背景图（建议 1280×720）</div>
               <input
                 type="file"
                 accept="image/*"
@@ -345,8 +485,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
           {mode === 'guides' && (
             <label className="block p-6 border border-dashed border-[#343d4e] rounded bg-[#12161d] text-center cursor-pointer hover:border-blue-500/60">
               <Upload className="w-6 h-6 mx-auto mb-2 text-cyan-400" />
-              <div className="text-slate-200">点击导入只读自动锚点文件 guide_points.json</div>
-              <div className="text-[11px] text-slate-400 mt-1">不会覆盖已手工修补的 guides.manual 数据</div>
+              <div className="text-slate-200">选择锚点 JSON 文件</div>
               <input
                 type="file"
                 accept="application/json,.json"
@@ -359,8 +498,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
           {mode === 'project' && (
             <label className="block p-6 border border-dashed border-[#343d4e] rounded bg-[#12161d] text-center cursor-pointer hover:border-blue-500/60">
               <FolderOpen className="w-6 h-6 mx-auto mb-2 text-emerald-400" />
-              <div className="text-slate-200">点击选择工坊工程文件（.ffrs-stage.json / .json）</div>
-              <div className="text-[11px] text-slate-400 mt-1">完全恢复关键帧、事件、手工锚点与素材位置</div>
+              <div className="text-slate-200">选择工程文件 (.json)</div>
               <input
                 type="file"
                 accept="application/json,.json"
@@ -372,7 +510,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
 
           {statusMsg && (
             <div
-              className={`flex items-start gap-2 p-2.5 rounded text-xs border ${
+              className={`flex items-start gap-2 p-2.5 rounded text-xs border max-h-28 overflow-y-auto ${
                 statusMsg.type === 'ok'
                   ? 'bg-emerald-950/50 border-emerald-500/30 text-emerald-200'
                   : 'bg-red-950/50 border-red-500/30 text-red-200'
@@ -383,13 +521,18 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               ) : (
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               )}
-              <span>{statusMsg.text}</span>
+              <div className="min-w-0 space-y-1 break-words">
+                <div>{statusMsg.title}</div>
+                {statusMsg.details && statusMsg.details.length > 0 && (
+                  <ul className="space-y-0.5 text-[11px] opacity-90">
+                    {statusMsg.details.map((line, i) => (
+                      <li key={i}>• {line}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </div>
           )}
-
-          <div className="text-[11px] text-slate-400 pt-1">
-            说明：原版素材仅在浏览器本地只读加载，不会上传服务器，也不会修改您的原版文件目录。
-          </div>
         </div>
       </div>
     </div>

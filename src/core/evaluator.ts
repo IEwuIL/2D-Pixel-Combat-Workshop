@@ -12,6 +12,7 @@ import type {
   TimelineEvent,
   WorkshopProject,
 } from '../types/project';
+import { normalizeActionCells, sampleActionCellAtTime } from './timeModel';
 
 /** Clamp number between min and max */
 export function clamp(val: number, min: number, max: number): number {
@@ -290,33 +291,68 @@ export function computeSourceFrame(
   frameMode: TimelineClip['frame_mode'],
   holdLastFrame: boolean
 ): number {
+  return evaluateActiveCell(localTime, clipDuration, action, clipFps, speed, loop, frameMode, holdLastFrame).frameIndex;
+}
+
+/** Sample active cell index, frame index, and duration_s (authoritative real-time seconds model) */
+export function evaluateActiveCell(
+  localTime: number,
+  clipDuration: number,
+  action: ActionDefinition | undefined,
+  clipFps: number,
+  speed: number,
+  loop: boolean,
+  frameMode: TimelineClip['frame_mode'],
+  holdLastFrame: boolean
+): { cellIndex: number; frameIndex: number; cellDurationS: number } {
   const count = Math.max(1, action?.frameCount ?? 1);
-  if (count <= 1) return 0;
+  if (count <= 1 && !(action?.cells && action.cells.length > 1)) {
+    return {
+      cellIndex: 0,
+      frameIndex: 0,
+      cellDurationS: action?.cells?.[0]?.duration_s ?? 1 / Math.max(1, clipFps || action?.fps || 30),
+    };
+  }
 
   const safeDur = Math.max(0.001, clipDuration);
   const clampedLocal = Math.max(0, Math.min(localTime, safeDur));
-
-  if (localTime > clipDuration && holdLastFrame && !loop) {
-    return count - 1;
-  }
-  if (localTime < 0) {
-    return 0;
-  }
-
-  const effectiveFps = clipFps > 0 ? clipFps : action?.fps ?? 30;
   const spd = speed > 0 ? speed : 1;
 
   if (frameMode === 'fit_clip') {
-    const raw = (clampedLocal / safeDur) * spd * count;
-    if (loop) return ((Math.floor(raw) % count) + count) % count;
-    return clamp(Math.floor(raw), 0, count - 1);
+    const cells = normalizeActionCells(action);
+    const totalCells = Math.max(1, cells.length);
+    const raw = (clampedLocal / safeDur) * spd * totalCells;
+    const idx = loop
+      ? ((Math.floor(raw) % totalCells) + totalCells) % totalCells
+      : clamp(Math.floor(raw), 0, totalCells - 1);
+    return {
+      cellIndex: idx,
+      frameIndex: cells[idx]?.frame ?? 0,
+      cellDurationS: safeDur / totalCells,
+    };
   }
 
-  const rawFrame = Math.floor(clampedLocal * effectiveFps * spd + 1e-6);
-  if (loop) {
-    return ((rawFrame % count) + count) % count;
+  // Authoritative per-cell duration_s mode (used whenever mode is cell_durations OR action carries explicit cells!)
+  if (frameMode === 'cell_durations' || (action?.cells && action.cells.length > 0)) {
+    const sample = sampleActionCellAtTime(action, localTime, spd, loop, holdLastFrame);
+    return {
+      cellIndex: sample.cellIndex,
+      frameIndex: sample.frameIndex,
+      cellDurationS: sample.cellDurationS,
+    };
   }
-  return clamp(rawFrame, 0, count - 1);
+
+  // Legacy source_fps fallback
+  if (localTime > clipDuration && holdLastFrame && !loop) {
+    return { cellIndex: count - 1, frameIndex: count - 1, cellDurationS: 1 / Math.max(1, clipFps || 30) };
+  }
+  if (localTime < 0) {
+    return { cellIndex: 0, frameIndex: 0, cellDurationS: 1 / Math.max(1, clipFps || 30) };
+  }
+  const effectiveFps = clipFps > 0 ? clipFps : action?.fps ?? 30;
+  const rawFrame = Math.floor(clampedLocal * effectiveFps * spd + 1e-6);
+  const frameIndex = loop ? ((rawFrame % count) + count) % count : clamp(rawFrame, 0, count - 1);
+  return { cellIndex: frameIndex, frameIndex, cellDurationS: 1 / effectiveFps };
 }
 
 /** Lerp two points */
@@ -554,18 +590,26 @@ export function applyTime(project: WorkshopProject, rawTime: number): EvaluatedS
     const asset = project.assets[obj.asset];
     const action = clip ? asset?.actions[clip.action] : undefined;
 
-    const sourceFrame = clip
-      ? computeSourceFrame(
+    const clipAction =
+      clip && action && clip.cells && clip.cells.length > 0
+        ? { ...action, cells: clip.cells }
+        : action;
+    const clipFrameMode =
+      clip && clip.cells && clip.cells.length > 0 ? 'cell_durations' : clip?.frame_mode ?? 'source_fps';
+
+    const activeCell = clip
+      ? evaluateActiveCell(
           effectiveTime - clip.t0,
           clip.t1 - clip.t0,
-          action,
+          clipAction,
           clip.fps,
           clip.speed,
           clip.loop,
-          clip.frame_mode,
+          clipFrameMode,
           clip.holdLastFrame
         )
-      : 0;
+      : { cellIndex: 0, frameIndex: 0, cellDurationS: 1 / fps };
+    const sourceFrame = activeCell.frameIndex;
 
     const cellWidth = action?.cellWidth ?? 320;
     const cellHeight = action?.cellHeight ?? 320;
@@ -639,9 +683,13 @@ export function applyTime(project: WorkshopProject, rawTime: number): EvaluatedS
       x: pos.x + guide.xFix,
       y: pos.y + guide.yFix,
       flip,
+      flipY: Boolean(obj.flipY),
+      rotationDeg: obj.rotationDeg ?? 0,
       scale: obj.scale,
       z,
       sourceFrame,
+      sourceCellIndex: activeCell.cellIndex,
+      cellDurationS: activeCell.cellDurationS,
       sourceFps: clip?.fps ?? action?.fps ?? 30,
       frameCount: action?.frameCount ?? 1,
       cellWidth,
@@ -677,7 +725,7 @@ export function applyTime(project: WorkshopProject, rawTime: number): EvaluatedS
           item.fps,
           item.speed,
           item.loop,
-          'source_fps',
+          action?.cells?.length ? 'cell_durations' : 'source_fps',
           false
         )
       : 0;
@@ -694,8 +742,18 @@ export function applyTime(project: WorkshopProject, rawTime: number): EvaluatedS
     } else if (item.space === 'world') {
       x = item.position.x;
       y = item.position.y;
-    } else if (item.space === 'object' || item.space === 'target' || item.space === 'hit_point') {
-      const refId = item.space === 'target' ? item.targetObject ?? item.followObject : item.followObject ?? item.targetObject;
+    } else if (
+      item.space === 'caster' ||
+      item.space === 'object' ||
+      item.space === 'target' ||
+      item.space === 'hit_point'
+    ) {
+      const refId =
+        item.space === 'caster'
+          ? item.followObject ?? project.skill?.casterObjectId ?? 'hero'
+          : item.space === 'target'
+          ? item.targetObject ?? item.followObject
+          : item.followObject ?? item.targetObject;
       if (refId) {
         if (item.detachOnSpawn) {
           // Freeze world position at spawn time t0 so FX never gets dragged back with a retreating character!

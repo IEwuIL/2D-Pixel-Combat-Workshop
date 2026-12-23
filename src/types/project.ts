@@ -2,11 +2,13 @@ export type ObjectKind = 'character' | 'monster' | 'weapon' | 'fx' | 'projectile
 
 export type EasingMode = 'linear' | 'easeInOut' | 'easeIn' | 'easeOut' | 'parabola' | 'step';
 
-export type FrameMode = 'source_fps' | 'fit_clip' | 'one_to_one';
+export type FrameMode = 'cell_durations' | 'source_fps' | 'fit_clip' | 'one_to_one';
 
-export type FxSpace = 'world' | 'object' | 'target' | 'hit_point' | 'projectile';
+export type FxSpace = 'world' | 'caster' | 'object' | 'target' | 'hit_point' | 'projectile';
 
-export type EventType = 'hit' | 'hurt' | 'fx_trigger' | 'camera_shake' | 'hitstop' | 'flash' | 'note';
+export type PosSpace = 'absolute' | 'caster_home' | 'target_relative' | 'attack_end';
+
+export type EventType = 'hit' | 'hurt' | 'death' | 'fx_trigger' | 'camera_shake' | 'hitstop' | 'flash' | 'note';
 
 export type AssetSourceType = 'placeholder' | 'imported' | 'missing';
 
@@ -23,15 +25,30 @@ export interface FrameRect {
   /** Optional trimmed offset inside the source cell */
   ox?: number;
   oy?: number;
+  /** Optional per-frame default duration in seconds (legacy/Pixelorama import) */
+  duration_s?: number;
   /** Empty / placeholder flag preserved honestly from extraction */
   empty?: boolean;
   /** Note about missing or suspicious extraction */
   note?: string;
 }
 
+/**
+ * Authoritative real-time cel/cell entry (Requirement A).
+ * Every cell holds a frame reference + explicit duration_s in seconds (> 0, >= 0.001s).
+ */
+export interface ActionCell {
+  id: string;
+  /** Frame index inside ActionDefinition.frames / frameDataUrls */
+  frame: number;
+  /** Exact duration this cell is displayed, in seconds (> 0) */
+  duration_s: number;
+}
+
 export interface ActionDefinition {
   name: string;
   label?: string;
+  /** Default/legacy fps used ONLY for initial 1/fps conversion and compatibility */
   fps: number;
   frameCount: number;
   cellWidth: number;
@@ -40,6 +57,12 @@ export interface ActionDefinition {
   anchor: Point2D;
   /** Optional per-frame rectangles inside the atlas PNG */
   frames: FrameRect[];
+  /**
+   * Authoritative ordered cell timeline with per-cell duration_s (seconds).
+   * Total action duration = sum(cells[i].duration_s).
+   * Changing project/preview FPS NEVER mutates existing cell durations.
+   */
+  cells?: ActionCell[];
   /** Optional separate image data URLs when imported as loose PNG frame sequence */
   frameDataUrls?: string[];
   /** Optional per-frame Y correction (px) to prevent sinking/floating */
@@ -50,6 +73,8 @@ export interface ActionDefinition {
   defaultLoop?: boolean;
   /** Honest status flag */
   status?: 'ok' | 'missing' | 'placeholder';
+  /** Unit metadata when imported from Pixelorama / Aseprite JSON */
+  importedDurationUnit?: 'ms' | 'seconds' | 'fps_fallback' | 'legacy_fps';
 }
 
 export interface AssetDefinition {
@@ -91,8 +116,12 @@ export type GuidePointsMap = Record<string, Record<string, Record<string, GuideF
 export interface StageConfig {
   width: number;
   height: number;
+  /** Preview / default sampling FPS (6/12/24/30/60). NEVER mutates existing cell duration_s. */
   fps: number;
+  /** 前景地线 Y（默认 620，可放 4 个单位站位参考） */
   ground_y: number;
+  /** 后景地线 Y（默认 500，可放 4 个单位站位参考） */
+  ground_y_2?: number;
   center_x: number;
   duration: number;
   background: string;
@@ -106,12 +135,28 @@ export interface SceneObject {
   kind: ObjectKind;
   asset: string;
   flip: boolean;
+  /** 垂直反转 */
+  flipY?: boolean;
+  /** 旋转角度（度，0~360） */
+  rotationDeg?: number;
+  /** 轨道锁定（类似 PR 锁轨，锁定后不可拖改删除） */
+  locked?: boolean;
   scale: number;
   z: number;
   visible: boolean;
   initialPos: Point2D;
+  /** Role in skill choreography (Requirement B) */
+  role?: 'caster' | 'target' | 'neutral';
   /** Optional label shown in guide video */
   label?: string;
+}
+
+export interface ClipFrameCell {
+  id: string;
+  /** Source frame index inside the action */
+  frame: number;
+  /** Authoritative duration of this frame slot in seconds (> 0) */
+  duration_s: number;
 }
 
 export interface TimelineClip {
@@ -123,9 +168,18 @@ export interface TimelineClip {
   loop: boolean;
   holdLastFrame: boolean;
   speed: number;
+  /** Legacy/default fps kept for backward compatibility */
   fps: number;
   frame_mode: FrameMode;
   label?: string;
+  /** Optional phase label for skill export (idle/windup/dash/release/hit/return/recover) */
+  phase?: string;
+  /**
+   * Optional per-slot frame-by-frame cells inside this timeline clip.
+   * When present, playback/export samples directly from these cells so duplicating,
+   * copying, pasting, or deleting individual frames works like Adobe PR / timeline cels.
+   */
+  cells?: ClipFrameCell[];
 }
 
 export interface PosKeyframe {
@@ -136,6 +190,16 @@ export interface PosKeyframe {
   easing?: EasingMode;
   /** Peak height offset (negative = up) when easing === 'parabola' */
   apexOffset?: number;
+  /** Coordinate space semantics for Godot target-relative reproduction (Requirement B) */
+  space?: PosSpace;
+  /** Referenced anchor object id when space is relative (e.g. 'monster' / 'hero') */
+  relativeTo?: string;
+  /** Explicit offset in px from the reference point (e.g. approach stop offset or dx/dy) */
+  offset?: Point2D;
+  /** When space === 'target_relative', stop distance in front of target along approach vector */
+  approachDistance?: number;
+  /** Skill phase annotation */
+  phase?: 'idle' | 'windup' | 'dash' | 'release' | 'hit' | 'return' | 'recover';
 }
 
 export interface FlipKeyframe {
@@ -183,11 +247,11 @@ export interface FxItem {
   t0: number;
   t1: number;
   space: FxSpace;
-  /** Referenced object id when space is object/target/hit_point */
+  /** Referenced object id when space is caster/object/target/hit_point */
   followObject?: string;
   /** Target object id for hit_point or projectile reference */
   targetObject?: string;
-  /** World-space position when space === 'world' or offset when bound */
+  /** World-space position when space === 'world' or nominal stage fallback */
   position: Point2D;
   offset?: Point2D;
   flip: boolean;
@@ -196,7 +260,7 @@ export interface FxItem {
   loop: boolean;
   speed: number;
   fps: number;
-  /** True when the FX should freeze its world position at spawn time t0 */
+  /** True when the FX freezes its world position at spawn time t0 (never drags back with retreating caster) */
   detachOnSpawn?: boolean;
   trajectory?: ProjectileTrajectory;
   opacity?: number;
@@ -210,11 +274,45 @@ export interface TimelineEvent {
   source?: string;
   /** Duration in seconds for shake/hitstop/flash */
   duration?: number;
-  /** Magnitude in px for camera shake or flash alpha */
+  /** Magnitude in px for camera shake or flash alpha, or damage/event value */
   intensity?: number;
   /** Optional fx id triggered by this event */
   fxId?: string;
+  /** Coordinate space semantics for Godot export */
+  space?: 'target' | 'caster' | 'world';
   note?: string;
+}
+
+export interface SkillPhase {
+  id: string;
+  name: string;
+  kind: 'idle' | 'windup' | 'dash' | 'release' | 'hit' | 'return' | 'recover';
+  t0: number;
+  t1: number;
+}
+
+export interface SkillConfig {
+  schema_id: 'ffrs.skill_performance';
+  name: string;
+  casterObjectId: string;
+  targetObjectId: string;
+  /** Nominal caster start position on stage */
+  casterHome: Point2D;
+  /** Nominal target dummy position on stage */
+  nominalTarget: Point2D;
+  /** Approach stop distance in px in front of target during dash */
+  dashStopDistance: number;
+  /** Return trajectory config: ALWAYS starts from actual attack_end and returns to caster_home */
+  returnConfig: {
+    from: 'attack_end';
+    to: 'caster_home';
+    easing: EasingMode;
+    apexOffset: number;
+    t0: number;
+    t1: number;
+  };
+  /** High-level skill choreography phases */
+  phases: SkillPhase[];
 }
 
 export interface GuideDisplayConfig {
@@ -242,6 +340,39 @@ export interface GuideDisplayConfig {
   fallbackPolicy: 'interpolate' | 'last_known' | 'anchor';
 }
 
+export interface AnimEditorCell {
+  id: string;
+  /** Image data URL stored in this cel (empty string/undefined = blank cel) */
+  dataUrl?: string;
+  /** Natural pixel width of this cel image */
+  w: number;
+  /** Natural pixel height of this cel image */
+  h: number;
+  /** Free position offset inside the animation editor canvas (never clipped out of bounds!) */
+  offsetX: number;
+  offsetY: number;
+}
+
+export interface AnimEditorTrack {
+  id: string;
+  name: string;
+  /** Default track 1 cannot be deleted */
+  isDefault?: boolean;
+  visible: boolean;
+  locked: boolean;
+  opacity: number;
+  cells: AnimEditorCell[];
+}
+
+export interface AnimEditorState {
+  canvasWidth: number;
+  canvasHeight: number;
+  fps: number;
+  selectedTrackId: string;
+  selectedFrameIndex: number;
+  tracks: AnimEditorTrack[];
+}
+
 export interface WorkshopProject {
   version: 1;
   name: string;
@@ -253,6 +384,8 @@ export interface WorkshopProject {
   tracks: Record<string, ObjectTrack>;
   fx: FxItem[];
   events: TimelineEvent[];
+  skill?: SkillConfig;
+  animEditor?: AnimEditorState;
   guides: {
     auto: GuidePointsMap;
     manual: GuidePointsMap;
@@ -272,9 +405,13 @@ export interface EvaluatedObjectState {
   x: number;
   y: number;
   flip: boolean;
+  flipY?: boolean;
+  rotationDeg?: number;
   scale: number;
   z: number;
   sourceFrame: number;
+  sourceCellIndex: number;
+  cellDurationS: number;
   sourceFps: number;
   frameCount: number;
   cellWidth: number;
@@ -337,7 +474,7 @@ export interface EvaluatedStageFrame {
   }>;
 }
 
-/** Exported self-contained performance.json schema (v1) */
+/** Exported self-contained performance.json schema (v1, backward compatible + cells duration_s) */
 export interface PerformanceExportJson {
   version: 1;
   generator: 'FFRS 2D 战斗演出工坊';
@@ -369,6 +506,8 @@ export interface PerformanceExportJson {
           cell_width: number;
           cell_height: number;
           anchor: [number, number];
+          total_duration_s: number;
+          cells: Array<{ frame: number; duration_s: number }>;
         }
       >;
     }
@@ -377,6 +516,7 @@ export interface PerformanceExportJson {
     id: string;
     name: string;
     kind: ObjectKind;
+    role?: 'caster' | 'target' | 'neutral';
     asset: string;
     flip: boolean;
     scale: number;
@@ -390,16 +530,29 @@ export interface PerformanceExportJson {
     action: string;
     t0: number;
     t1: number;
+    duration_s: number;
     loop: boolean;
     hold_last_frame: boolean;
     speed: number;
     fps: number;
     frame_mode: FrameMode;
+    phase?: string;
   }>;
   tracks: Record<
     string,
     {
-      pos: Array<{ t: number; x: number; y: number; easing?: EasingMode; apex_offset?: number }>;
+      pos: Array<{
+        t: number;
+        x: number;
+        y: number;
+        easing?: EasingMode;
+        apex_offset?: number;
+        space: PosSpace;
+        relative_to?: string;
+        offset?: [number, number];
+        approach_distance?: number;
+        phase?: string;
+      }>;
       flip?: Array<{ t: number; flip: boolean }>;
       visible?: Array<{ t: number; visible: boolean }>;
       z?: Array<{ t: number; z: number }>;
@@ -413,6 +566,7 @@ export interface PerformanceExportJson {
     action: string;
     t0: number;
     t1: number;
+    duration_s: number;
     space: FxSpace;
     follow_object?: string;
     target_object?: string;
@@ -447,5 +601,162 @@ export interface PerformanceExportJson {
     audio: 'none';
     coordinate_system: 'stage_top_left_y_down';
     time_unit: 'seconds';
+    real_time_authoritative: true;
+  };
+}
+
+/**
+ * Godot-reproducible Skill Performance Package (Requirement B).
+ * Self-contained with cells[].duration_s, relative-target semantics, return-to-caster-home,
+ * and embedded or packaged asset references.
+ */
+export interface GodotSkillExportJson {
+  schema_id: 'ffrs.skill_performance';
+  version: 1;
+  meta: {
+    title: string;
+    exported_at: string;
+    unit: 'seconds';
+    generator: 'FFRS 2D 战斗演出工坊';
+    audio: 'none';
+    coordinate_system: 'stage_top_left_y_down_2_5d_a_space';
+  };
+  stage: {
+    width: number;
+    height: number;
+    ground_y: number;
+    center_x: number;
+    fps_preview: number;
+    duration_s: number;
+    total_frames_at_preview_fps: number;
+  };
+  assets: Record<
+    string,
+    {
+      id: string;
+      name: string;
+      category: string;
+      source_type: AssetSourceType;
+      atlas: string;
+      atlas_data_url?: string;
+      json: string;
+      actions: Record<
+        string,
+        {
+          fps_default: number;
+          cell_width: number;
+          cell_height: number;
+          anchor: [number, number];
+          total_duration_s: number;
+          imported_duration_unit?: string;
+          cells: Array<{
+            frame: number;
+            duration_s: number;
+            x: number;
+            y: number;
+            w: number;
+            h: number;
+            empty?: boolean;
+          }>;
+        }
+      >;
+    }
+  >;
+  skill: {
+    name: string;
+    caster: {
+      object_id: string;
+      home_px: [number, number];
+    };
+    target: {
+      object_id: string;
+      nominal_px: [number, number];
+      dash_stop_distance_px: number;
+    };
+    phases: SkillPhase[];
+    objects: Array<{
+      id: string;
+      name: string;
+      kind: ObjectKind;
+      role: 'caster' | 'target' | 'neutral';
+      asset: string;
+      scale: number;
+      z: number;
+      flip: boolean;
+      visible: boolean;
+    }>;
+    clips: Array<{
+      id: string;
+      object: string;
+      action: string;
+      t0_s: number;
+      t1_s: number;
+      duration_s: number;
+      loop: boolean;
+      hold_last_frame: boolean;
+      speed: number;
+      frame_mode: FrameMode;
+      phase?: string;
+    }>;
+    tracks: Record<
+      string,
+      {
+        pos: Array<{
+          t_s: number;
+          x: number;
+          y: number;
+          easing: EasingMode;
+          apex_offset?: number;
+          space: PosSpace;
+          relative_to?: string;
+          offset?: [number, number];
+          approach_distance?: number;
+          phase?: string;
+        }>;
+        flip?: Array<{ t_s: number; flip: boolean }>;
+        visible?: Array<{ t_s: number; visible: boolean }>;
+      }
+    >;
+    fx: Array<{
+      id: string;
+      name: string;
+      kind: 'fx' | 'projectile' | 'hit';
+      asset: string;
+      action: string;
+      t0_s: number;
+      duration_s: number;
+      space: FxSpace;
+      follow: boolean;
+      follow_object?: string;
+      target_object?: string;
+      nominal_position_px: [number, number];
+      offset_px: [number, number];
+      flip: boolean;
+      scale: number;
+      z: number;
+      loop: boolean;
+      trajectory?: ProjectileTrajectory;
+    }>;
+    events: Array<{
+      id: string;
+      t_s: number;
+      type: EventType;
+      source?: string;
+      target?: string;
+      duration_s?: number;
+      value?: number;
+      fx_id?: string;
+      space: 'target' | 'caster' | 'world';
+      note?: string;
+    }>;
+    return: {
+      from: 'attack_end';
+      to: 'caster_home';
+      t0_s: number;
+      t1_s: number;
+      duration_s: number;
+      easing: EasingMode;
+      apex_offset: number;
+    };
   };
 }

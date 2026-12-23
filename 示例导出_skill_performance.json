@@ -1,0 +1,1567 @@
+{
+  "schema_id": "ffrs.skill_performance",
+  "version": 1,
+  "meta": {
+    "title": "示例完整技能：冲刺斩击+风刃",
+    "exported_at": "2026-12-23T12:08:19.175Z",
+    "unit": "seconds",
+    "generator": "FFRS 2D 战斗演出工坊",
+    "audio": "none",
+    "coordinate_system": "stage_top_left_y_down_2_5d_a_space"
+  },
+  "stage": {
+    "width": 1280,
+    "height": 720,
+    "ground_y": 452,
+    "center_x": 640,
+    "fps_preview": 30,
+    "duration_s": 10.5,
+    "total_frames_at_preview_fps": 315
+  },
+  "assets": {
+    "unit0010": {
+      "id": "unit0010",
+      "name": "主角 unit0010 [占位]",
+      "category": "character",
+      "source_type": "placeholder",
+      "atlas": "assets/unit0010_placeholder.png",
+      "json": "assets/unit0010_anim.json",
+      "actions": {
+        "step_front": {
+          "fps_default": 60,
+          "cell_width": 320,
+          "cell_height": 320,
+          "anchor": [
+            160,
+            260
+          ],
+          "total_duration_s": 0.200004,
+          "cells": [
+            {
+              "frame": 0,
+              "duration_s": 0.016667,
+              "x": 0,
+              "y": 0,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 1,
+              "duration_s": 0.016667,
+              "x": 320,
+              "y": 0,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 2,
+              "duration_s": 0.016667,
+              "x": 640,
+              "y": 0,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 3,
+              "duration_s": 0.016667,
+              "x": 960,
+              "y": 0,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 4,
+              "duration_s": 0.016667,
+              "x": 1280,
+              "y": 0,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 5,
+              "duration_s": 0.016667,
+              "x": 1600,
+              "y": 0,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 6,
+              "duration_s": 0.016667,
+              "x": 1920,
+              "y": 0,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 7,
+              "duration_s": 0.016667,
+              "x": 2240,
+              "y": 0,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 8,
+              "duration_s": 0.016667,
+              "x": 2560,
+              "y": 0,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 9,
+              "duration_s": 0.016667,
+              "x": 2880,
+              "y": 0,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 10,
+              "duration_s": 0.016667,
+              "x": 3200,
+              "y": 0,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 11,
+              "duration_s": 0.016667,
+              "x": 3520,
+              "y": 0,
+              "w": 320,
+              "h": 320
+            }
+          ]
+        },
+        "idle": {
+          "fps_default": 30,
+          "cell_width": 320,
+          "cell_height": 320,
+          "anchor": [
+            160,
+            260
+          ],
+          "total_duration_s": 0.266664,
+          "cells": [
+            {
+              "frame": 0,
+              "duration_s": 0.033333,
+              "x": 0,
+              "y": 320,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 1,
+              "duration_s": 0.033333,
+              "x": 320,
+              "y": 320,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 2,
+              "duration_s": 0.033333,
+              "x": 640,
+              "y": 320,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 3,
+              "duration_s": 0.033333,
+              "x": 960,
+              "y": 320,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 4,
+              "duration_s": 0.033333,
+              "x": 1280,
+              "y": 320,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 5,
+              "duration_s": 0.033333,
+              "x": 1600,
+              "y": 320,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 6,
+              "duration_s": 0.033333,
+              "x": 1920,
+              "y": 320,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 7,
+              "duration_s": 0.033333,
+              "x": 2240,
+              "y": 320,
+              "w": 320,
+              "h": 320
+            }
+          ]
+        },
+        "attack": {
+          "fps_default": 60,
+          "cell_width": 320,
+          "cell_height": 320,
+          "anchor": [
+            160,
+            260
+          ],
+          "total_duration_s": 0.233338,
+          "cells": [
+            {
+              "frame": 0,
+              "duration_s": 0.016667,
+              "x": 0,
+              "y": 640,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 1,
+              "duration_s": 0.016667,
+              "x": 320,
+              "y": 640,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 2,
+              "duration_s": 0.016667,
+              "x": 640,
+              "y": 640,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 3,
+              "duration_s": 0.016667,
+              "x": 960,
+              "y": 640,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 4,
+              "duration_s": 0.016667,
+              "x": 1280,
+              "y": 640,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 5,
+              "duration_s": 0.016667,
+              "x": 1600,
+              "y": 640,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 6,
+              "duration_s": 0.016667,
+              "x": 1920,
+              "y": 640,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 7,
+              "duration_s": 0.016667,
+              "x": 2240,
+              "y": 640,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 8,
+              "duration_s": 0.016667,
+              "x": 2560,
+              "y": 640,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 9,
+              "duration_s": 0.016667,
+              "x": 2880,
+              "y": 640,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 10,
+              "duration_s": 0.016667,
+              "x": 3200,
+              "y": 640,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 11,
+              "duration_s": 0.016667,
+              "x": 3520,
+              "y": 640,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 12,
+              "duration_s": 0.016667,
+              "x": 3840,
+              "y": 640,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 13,
+              "duration_s": 0.016667,
+              "x": 4160,
+              "y": 640,
+              "w": 320,
+              "h": 320
+            }
+          ]
+        },
+        "step_back": {
+          "fps_default": 60,
+          "cell_width": 320,
+          "cell_height": 320,
+          "anchor": [
+            160,
+            260
+          ],
+          "total_duration_s": 0.16667,
+          "cells": [
+            {
+              "frame": 0,
+              "duration_s": 0.016667,
+              "x": 0,
+              "y": 960,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 1,
+              "duration_s": 0.016667,
+              "x": 320,
+              "y": 960,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 2,
+              "duration_s": 0.016667,
+              "x": 640,
+              "y": 960,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 3,
+              "duration_s": 0.016667,
+              "x": 960,
+              "y": 960,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 4,
+              "duration_s": 0.016667,
+              "x": 1280,
+              "y": 960,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 5,
+              "duration_s": 0.016667,
+              "x": 1600,
+              "y": 960,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 6,
+              "duration_s": 0.016667,
+              "x": 1920,
+              "y": 960,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 7,
+              "duration_s": 0.016667,
+              "x": 2240,
+              "y": 960,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 8,
+              "duration_s": 0.016667,
+              "x": 2560,
+              "y": 960,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 9,
+              "duration_s": 0.016667,
+              "x": 2880,
+              "y": 960,
+              "w": 320,
+              "h": 320
+            }
+          ]
+        },
+        "cast": {
+          "fps_default": 30,
+          "cell_width": 320,
+          "cell_height": 320,
+          "anchor": [
+            160,
+            260
+          ],
+          "total_duration_s": 0.33333,
+          "cells": [
+            {
+              "frame": 0,
+              "duration_s": 0.033333,
+              "x": 0,
+              "y": 1280,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 1,
+              "duration_s": 0.033333,
+              "x": 320,
+              "y": 1280,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 2,
+              "duration_s": 0.033333,
+              "x": 640,
+              "y": 1280,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 3,
+              "duration_s": 0.033333,
+              "x": 960,
+              "y": 1280,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 4,
+              "duration_s": 0.033333,
+              "x": 1280,
+              "y": 1280,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 5,
+              "duration_s": 0.033333,
+              "x": 1600,
+              "y": 1280,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 6,
+              "duration_s": 0.033333,
+              "x": 1920,
+              "y": 1280,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 7,
+              "duration_s": 0.033333,
+              "x": 2240,
+              "y": 1280,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 8,
+              "duration_s": 0.033333,
+              "x": 2560,
+              "y": 1280,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 9,
+              "duration_s": 0.033333,
+              "x": 2880,
+              "y": 1280,
+              "w": 320,
+              "h": 320
+            }
+          ]
+        },
+        "victory": {
+          "fps_default": 30,
+          "cell_width": 320,
+          "cell_height": 320,
+          "anchor": [
+            160,
+            260
+          ],
+          "total_duration_s": 0.266664,
+          "cells": [
+            {
+              "frame": 0,
+              "duration_s": 0.033333,
+              "x": 0,
+              "y": 1600,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 1,
+              "duration_s": 0.033333,
+              "x": 320,
+              "y": 1600,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 2,
+              "duration_s": 0.033333,
+              "x": 640,
+              "y": 1600,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 3,
+              "duration_s": 0.033333,
+              "x": 960,
+              "y": 1600,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 4,
+              "duration_s": 0.033333,
+              "x": 1280,
+              "y": 1600,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 5,
+              "duration_s": 0.033333,
+              "x": 1600,
+              "y": 1600,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 6,
+              "duration_s": 0.033333,
+              "x": 1920,
+              "y": 1600,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 7,
+              "duration_s": 0.033333,
+              "x": 2240,
+              "y": 1600,
+              "w": 320,
+              "h": 320
+            }
+          ]
+        }
+      }
+    },
+    "monster419": {
+      "id": "monster419",
+      "name": "怪物 monster419 [占位]",
+      "category": "monster",
+      "source_type": "placeholder",
+      "atlas": "assets/monster419_placeholder.png",
+      "json": "assets/monster419_anim.json",
+      "actions": {
+        "idle": {
+          "fps_default": 30,
+          "cell_width": 320,
+          "cell_height": 320,
+          "anchor": [
+            160,
+            260
+          ],
+          "total_duration_s": 0.266664,
+          "cells": [
+            {
+              "frame": 0,
+              "duration_s": 0.033333,
+              "x": 0,
+              "y": 0,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 1,
+              "duration_s": 0.033333,
+              "x": 320,
+              "y": 0,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 2,
+              "duration_s": 0.033333,
+              "x": 640,
+              "y": 0,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 3,
+              "duration_s": 0.033333,
+              "x": 960,
+              "y": 0,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 4,
+              "duration_s": 0.033333,
+              "x": 1280,
+              "y": 0,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 5,
+              "duration_s": 0.033333,
+              "x": 1600,
+              "y": 0,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 6,
+              "duration_s": 0.033333,
+              "x": 1920,
+              "y": 0,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 7,
+              "duration_s": 0.033333,
+              "x": 2240,
+              "y": 0,
+              "w": 320,
+              "h": 320
+            }
+          ]
+        },
+        "hurt": {
+          "fps_default": 30,
+          "cell_width": 320,
+          "cell_height": 320,
+          "anchor": [
+            160,
+            260
+          ],
+          "total_duration_s": 0.199998,
+          "cells": [
+            {
+              "frame": 0,
+              "duration_s": 0.033333,
+              "x": 0,
+              "y": 320,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 1,
+              "duration_s": 0.033333,
+              "x": 320,
+              "y": 320,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 2,
+              "duration_s": 0.033333,
+              "x": 640,
+              "y": 320,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 3,
+              "duration_s": 0.033333,
+              "x": 960,
+              "y": 320,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 4,
+              "duration_s": 0.033333,
+              "x": 1280,
+              "y": 320,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 5,
+              "duration_s": 0.033333,
+              "x": 1600,
+              "y": 320,
+              "w": 320,
+              "h": 320
+            }
+          ]
+        },
+        "death": {
+          "fps_default": 30,
+          "cell_width": 320,
+          "cell_height": 320,
+          "anchor": [
+            160,
+            260
+          ],
+          "total_duration_s": 0.33333,
+          "cells": [
+            {
+              "frame": 0,
+              "duration_s": 0.033333,
+              "x": 0,
+              "y": 640,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 1,
+              "duration_s": 0.033333,
+              "x": 320,
+              "y": 640,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 2,
+              "duration_s": 0.033333,
+              "x": 640,
+              "y": 640,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 3,
+              "duration_s": 0.033333,
+              "x": 960,
+              "y": 640,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 4,
+              "duration_s": 0.033333,
+              "x": 1280,
+              "y": 640,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 5,
+              "duration_s": 0.033333,
+              "x": 1600,
+              "y": 640,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 6,
+              "duration_s": 0.033333,
+              "x": 1920,
+              "y": 640,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 7,
+              "duration_s": 0.033333,
+              "x": 2240,
+              "y": 640,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 8,
+              "duration_s": 0.033333,
+              "x": 2560,
+              "y": 640,
+              "w": 320,
+              "h": 320
+            },
+            {
+              "frame": 9,
+              "duration_s": 0.033333,
+              "x": 2880,
+              "y": 640,
+              "w": 320,
+              "h": 320,
+              "empty": true
+            }
+          ]
+        }
+      }
+    },
+    "weapon_common01": {
+      "id": "weapon_common01",
+      "name": "风刃投射 weapon_common01 [占位]",
+      "category": "fx",
+      "source_type": "placeholder",
+      "atlas": "assets/weapon_common01_placeholder.png",
+      "json": "assets/weapon_common01.json",
+      "actions": {
+        "fly": {
+          "fps_default": 30,
+          "cell_width": 160,
+          "cell_height": 160,
+          "anchor": [
+            80,
+            80
+          ],
+          "total_duration_s": 0.199998,
+          "cells": [
+            {
+              "frame": 0,
+              "duration_s": 0.033333,
+              "x": 0,
+              "y": 0,
+              "w": 160,
+              "h": 160
+            },
+            {
+              "frame": 1,
+              "duration_s": 0.033333,
+              "x": 160,
+              "y": 0,
+              "w": 160,
+              "h": 160
+            },
+            {
+              "frame": 2,
+              "duration_s": 0.033333,
+              "x": 320,
+              "y": 0,
+              "w": 160,
+              "h": 160
+            },
+            {
+              "frame": 3,
+              "duration_s": 0.033333,
+              "x": 480,
+              "y": 0,
+              "w": 160,
+              "h": 160
+            },
+            {
+              "frame": 4,
+              "duration_s": 0.033333,
+              "x": 640,
+              "y": 0,
+              "w": 160,
+              "h": 160
+            },
+            {
+              "frame": 5,
+              "duration_s": 0.033333,
+              "x": 800,
+              "y": 0,
+              "w": 160,
+              "h": 160
+            }
+          ]
+        }
+      }
+    },
+    "hit_spark01": {
+      "id": "hit_spark01",
+      "name": "命中火花 hit_spark01 [占位]",
+      "category": "hit",
+      "source_type": "placeholder",
+      "atlas": "assets/hit_spark01_placeholder.png",
+      "json": "assets/hit_spark01.json",
+      "actions": {
+        "spark": {
+          "fps_default": 30,
+          "cell_width": 180,
+          "cell_height": 180,
+          "anchor": [
+            90,
+            90
+          ],
+          "total_duration_s": 0.199998,
+          "cells": [
+            {
+              "frame": 0,
+              "duration_s": 0.033333,
+              "x": 0,
+              "y": 0,
+              "w": 180,
+              "h": 180
+            },
+            {
+              "frame": 1,
+              "duration_s": 0.033333,
+              "x": 180,
+              "y": 0,
+              "w": 180,
+              "h": 180
+            },
+            {
+              "frame": 2,
+              "duration_s": 0.033333,
+              "x": 360,
+              "y": 0,
+              "w": 180,
+              "h": 180
+            },
+            {
+              "frame": 3,
+              "duration_s": 0.033333,
+              "x": 540,
+              "y": 0,
+              "w": 180,
+              "h": 180
+            },
+            {
+              "frame": 4,
+              "duration_s": 0.033333,
+              "x": 720,
+              "y": 0,
+              "w": 180,
+              "h": 180
+            },
+            {
+              "frame": 5,
+              "duration_s": 0.033333,
+              "x": 900,
+              "y": 0,
+              "w": 180,
+              "h": 180
+            }
+          ]
+        }
+      }
+    }
+  },
+  "skill": {
+    "name": "示例完整技能：冲刺斩击+风刃",
+    "caster": {
+      "object_id": "hero",
+      "home_px": [
+        320,
+        452
+      ]
+    },
+    "target": {
+      "object_id": "monster",
+      "nominal_px": [
+        890,
+        452
+      ],
+      "dash_stop_distance_px": 240
+    },
+    "phases": [
+      {
+        "id": "ph_idle",
+        "name": "待机站位",
+        "kind": "idle",
+        "t0": 1,
+        "t1": 1.7
+      },
+      {
+        "id": "ph_windup",
+        "name": "前摇蓄力",
+        "kind": "windup",
+        "t0": 1.7,
+        "t1": 2.2
+      },
+      {
+        "id": "ph_dash",
+        "name": "冲刺近身",
+        "kind": "dash",
+        "t0": 1.7,
+        "t1": 2.2
+      },
+      {
+        "id": "ph_release",
+        "name": "挥砍释放/命中",
+        "kind": "release",
+        "t0": 2.2,
+        "t1": 3.1
+      },
+      {
+        "id": "ph_return",
+        "name": "跳回施法者起点",
+        "kind": "return",
+        "t0": 3.1,
+        "t1": 4.1
+      },
+      {
+        "id": "ph_recover",
+        "name": "施法与待机收尾",
+        "kind": "recover",
+        "t0": 4.1,
+        "t1": 10.5
+      }
+    ],
+    "objects": [
+      {
+        "id": "monster",
+        "name": "怪物 monster419",
+        "kind": "monster",
+        "role": "target",
+        "asset": "monster419",
+        "scale": 1,
+        "z": 9,
+        "flip": false,
+        "visible": true
+      },
+      {
+        "id": "hero",
+        "name": "主角 unit0010",
+        "kind": "character",
+        "role": "caster",
+        "asset": "unit0010",
+        "scale": 1,
+        "z": 10,
+        "flip": false,
+        "visible": true
+      }
+    ],
+    "clips": [
+      {
+        "id": "c_h_enter",
+        "object": "hero",
+        "action": "step_front",
+        "t0_s": 0,
+        "t1_s": 1,
+        "duration_s": 1,
+        "loop": true,
+        "hold_last_frame": false,
+        "speed": 1,
+        "frame_mode": "source_fps"
+      },
+      {
+        "id": "c_m_idle1",
+        "object": "monster",
+        "action": "idle",
+        "t0_s": 0,
+        "t1_s": 2.65,
+        "duration_s": 2.65,
+        "loop": true,
+        "hold_last_frame": false,
+        "speed": 1,
+        "frame_mode": "source_fps"
+      },
+      {
+        "id": "c_h_idle1",
+        "object": "hero",
+        "action": "idle",
+        "t0_s": 1,
+        "t1_s": 1.7,
+        "duration_s": 0.7,
+        "loop": true,
+        "hold_last_frame": false,
+        "speed": 1,
+        "frame_mode": "source_fps"
+      },
+      {
+        "id": "c_h_rush",
+        "object": "hero",
+        "action": "step_front",
+        "t0_s": 1.7,
+        "t1_s": 2.2,
+        "duration_s": 0.5,
+        "loop": true,
+        "hold_last_frame": false,
+        "speed": 1.2,
+        "frame_mode": "source_fps"
+      },
+      {
+        "id": "c_h_atk",
+        "object": "hero",
+        "action": "attack",
+        "t0_s": 2.2,
+        "t1_s": 3.1,
+        "duration_s": 0.9,
+        "loop": false,
+        "hold_last_frame": true,
+        "speed": 0.65,
+        "frame_mode": "source_fps"
+      },
+      {
+        "id": "c_m_hurt1",
+        "object": "monster",
+        "action": "hurt",
+        "t0_s": 2.65,
+        "t1_s": 3.35,
+        "duration_s": 0.7,
+        "loop": false,
+        "hold_last_frame": true,
+        "speed": 0.5,
+        "frame_mode": "source_fps"
+      },
+      {
+        "id": "c_h_back",
+        "object": "hero",
+        "action": "step_back",
+        "t0_s": 3.1,
+        "t1_s": 4.1,
+        "duration_s": 1,
+        "loop": false,
+        "hold_last_frame": true,
+        "speed": 0.55,
+        "frame_mode": "source_fps"
+      },
+      {
+        "id": "c_m_idle2",
+        "object": "monster",
+        "action": "idle",
+        "t0_s": 3.35,
+        "t1_s": 5.85,
+        "duration_s": 2.5,
+        "loop": true,
+        "hold_last_frame": false,
+        "speed": 1,
+        "frame_mode": "source_fps"
+      },
+      {
+        "id": "c_h_cast",
+        "object": "hero",
+        "action": "cast",
+        "t0_s": 4.1,
+        "t1_s": 5.2,
+        "duration_s": 1.1,
+        "loop": false,
+        "hold_last_frame": true,
+        "speed": 0.45,
+        "frame_mode": "source_fps"
+      },
+      {
+        "id": "c_h_idle2",
+        "object": "hero",
+        "action": "idle",
+        "t0_s": 5.2,
+        "t1_s": 7.4,
+        "duration_s": 2.2,
+        "loop": true,
+        "hold_last_frame": false,
+        "speed": 1,
+        "frame_mode": "source_fps"
+      },
+      {
+        "id": "c_m_hurt2",
+        "object": "monster",
+        "action": "hurt",
+        "t0_s": 5.85,
+        "t1_s": 6.45,
+        "duration_s": 0.6,
+        "loop": false,
+        "hold_last_frame": true,
+        "speed": 0.55,
+        "frame_mode": "source_fps"
+      },
+      {
+        "id": "c_m_death",
+        "object": "monster",
+        "action": "death",
+        "t0_s": 6.45,
+        "t1_s": 8.2,
+        "duration_s": 1.75,
+        "loop": false,
+        "hold_last_frame": true,
+        "speed": 0.35,
+        "frame_mode": "source_fps"
+      },
+      {
+        "id": "c_h_vic",
+        "object": "hero",
+        "action": "victory",
+        "t0_s": 7.4,
+        "t1_s": 10.5,
+        "duration_s": 3.1,
+        "loop": true,
+        "hold_last_frame": false,
+        "speed": 1,
+        "frame_mode": "source_fps"
+      }
+    ],
+    "tracks": {
+      "hero": {
+        "pos": [
+          {
+            "t_s": 0,
+            "x": 100,
+            "y": 452,
+            "easing": "easeOut",
+            "space": "absolute",
+            "phase": "idle"
+          },
+          {
+            "t_s": 1,
+            "x": 320,
+            "y": 452,
+            "easing": "linear",
+            "space": "caster_home",
+            "phase": "idle"
+          },
+          {
+            "t_s": 1.7,
+            "x": 320,
+            "y": 452,
+            "easing": "easeInOut",
+            "space": "caster_home",
+            "phase": "windup"
+          },
+          {
+            "t_s": 2.2,
+            "x": 650,
+            "y": 452,
+            "easing": "linear",
+            "space": "target_relative",
+            "relative_to": "monster",
+            "offset": [
+              0,
+              0
+            ],
+            "approach_distance": 240,
+            "phase": "dash"
+          },
+          {
+            "t_s": 3.1,
+            "x": 650,
+            "y": 452,
+            "easing": "parabola",
+            "apex_offset": -42,
+            "space": "attack_end",
+            "relative_to": "hero",
+            "offset": [
+              0,
+              0
+            ],
+            "phase": "release"
+          },
+          {
+            "t_s": 4.1,
+            "x": 320,
+            "y": 452,
+            "easing": "linear",
+            "space": "caster_home",
+            "phase": "return"
+          },
+          {
+            "t_s": 10.5,
+            "x": 320,
+            "y": 452,
+            "easing": "linear",
+            "space": "caster_home",
+            "phase": "recover"
+          }
+        ],
+        "flip": [
+          {
+            "t_s": 0,
+            "flip": false
+          }
+        ]
+      },
+      "monster": {
+        "pos": [
+          {
+            "t_s": 0,
+            "x": 890,
+            "y": 452,
+            "easing": "linear",
+            "space": "target_relative",
+            "relative_to": "monster",
+            "approach_distance": 0
+          },
+          {
+            "t_s": 2.65,
+            "x": 890,
+            "y": 452,
+            "easing": "easeOut",
+            "space": "target_relative",
+            "relative_to": "monster",
+            "approach_distance": 0
+          },
+          {
+            "t_s": 2.85,
+            "x": 922,
+            "y": 452,
+            "easing": "easeInOut",
+            "space": "target_relative",
+            "relative_to": "monster",
+            "offset": [
+              32,
+              0
+            ],
+            "approach_distance": 0
+          },
+          {
+            "t_s": 3.25,
+            "x": 890,
+            "y": 452,
+            "easing": "linear",
+            "space": "target_relative",
+            "relative_to": "monster",
+            "approach_distance": 0
+          },
+          {
+            "t_s": 5.85,
+            "x": 890,
+            "y": 452,
+            "easing": "easeOut",
+            "space": "target_relative",
+            "relative_to": "monster",
+            "approach_distance": 0
+          },
+          {
+            "t_s": 6.1,
+            "x": 942,
+            "y": 452,
+            "easing": "linear",
+            "space": "target_relative",
+            "relative_to": "monster",
+            "offset": [
+              52,
+              0
+            ],
+            "approach_distance": 0
+          }
+        ],
+        "visible": [
+          {
+            "t_s": 0,
+            "visible": true
+          },
+          {
+            "t_s": 8.2,
+            "visible": false
+          }
+        ]
+      }
+    },
+    "fx": [
+      {
+        "id": "f_atk_spark",
+        "name": "普攻命中火花",
+        "kind": "hit",
+        "asset": "hit_spark01",
+        "action": "spark",
+        "t0_s": 2.65,
+        "duration_s": 0.4,
+        "space": "hit_point",
+        "follow": false,
+        "target_object": "monster",
+        "nominal_position_px": [
+          850,
+          375
+        ],
+        "offset_px": [
+          -40,
+          -76
+        ],
+        "flip": false,
+        "scale": 1,
+        "z": 20,
+        "loop": false
+      },
+      {
+        "id": "f_wind_blade",
+        "name": "风刃投射物 (A-H-C)",
+        "kind": "projectile",
+        "asset": "weapon_common01",
+        "action": "fly",
+        "t0_s": 5,
+        "duration_s": 0.85,
+        "space": "projectile",
+        "follow": false,
+        "nominal_position_px": [
+          400,
+          360
+        ],
+        "offset_px": [
+          0,
+          0
+        ],
+        "flip": false,
+        "scale": 1,
+        "z": 18,
+        "loop": true,
+        "trajectory": {
+          "a": [
+            400,
+            356
+          ],
+          "h": [
+            645,
+            224
+          ],
+          "c": [
+            882,
+            362
+          ],
+          "tf": 0.85,
+          "vx": 567.0588,
+          "vy": -628.2353,
+          "g": 1494.8097
+        }
+      },
+      {
+        "id": "f_skill_spark",
+        "name": "技能命中爆光",
+        "kind": "hit",
+        "asset": "hit_spark01",
+        "action": "spark",
+        "t0_s": 5.85,
+        "duration_s": 0.5,
+        "space": "world",
+        "follow": false,
+        "nominal_position_px": [
+          882,
+          362
+        ],
+        "offset_px": [
+          0,
+          0
+        ],
+        "flip": true,
+        "scale": 1.3,
+        "z": 22,
+        "loop": false
+      }
+    ],
+    "events": [
+      {
+        "id": "ev_hit1",
+        "t_s": 2.65,
+        "type": "hit",
+        "source": "hero",
+        "target": "monster",
+        "duration_s": 0.16,
+        "fx_id": "f_atk_spark",
+        "space": "target",
+        "note": "普攻命中"
+      },
+      {
+        "id": "ev_stop1",
+        "t_s": 2.65,
+        "type": "hitstop",
+        "target": "monster",
+        "duration_s": 0.09,
+        "space": "target",
+        "note": "普攻停帧 3 帧"
+      },
+      {
+        "id": "ev_shake1",
+        "t_s": 2.65,
+        "type": "camera_shake",
+        "duration_s": 0.18,
+        "value": 8,
+        "space": "world",
+        "note": "轻震"
+      },
+      {
+        "id": "ev_flash1",
+        "t_s": 2.65,
+        "type": "flash",
+        "target": "monster",
+        "duration_s": 0.16,
+        "value": 0.85,
+        "space": "target",
+        "note": "受击闪白"
+      },
+      {
+        "id": "ev_cast",
+        "t_s": 5,
+        "type": "fx_trigger",
+        "source": "hero",
+        "fx_id": "f_wind_blade",
+        "space": "caster",
+        "note": "发射风刃（脱离主角世界空间）"
+      },
+      {
+        "id": "ev_hit2",
+        "t_s": 5.85,
+        "type": "hit",
+        "source": "f_wind_blade",
+        "target": "monster",
+        "duration_s": 0.2,
+        "fx_id": "f_skill_spark",
+        "space": "target",
+        "note": "风刃命中"
+      },
+      {
+        "id": "ev_shake2",
+        "t_s": 5.85,
+        "type": "camera_shake",
+        "duration_s": 0.26,
+        "value": 14,
+        "space": "world",
+        "note": "技能重震"
+      },
+      {
+        "id": "ev_flash2",
+        "t_s": 5.85,
+        "type": "flash",
+        "target": "monster",
+        "duration_s": 0.22,
+        "value": 1,
+        "space": "target",
+        "note": "技能受击高闪"
+      },
+      {
+        "id": "ev_death",
+        "t_s": 6.45,
+        "type": "note",
+        "target": "monster",
+        "space": "target",
+        "note": "怪物进入死亡序列"
+      }
+    ],
+    "return": {
+      "from": "attack_end",
+      "to": "caster_home",
+      "t0_s": 3.1,
+      "t1_s": 4.1,
+      "duration_s": 1,
+      "easing": "parabola",
+      "apex_offset": -42
+    }
+  }
+}

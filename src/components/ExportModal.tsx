@@ -14,8 +14,10 @@ import type { WorkshopProject } from '../types/project';
 import { applyTime, formatTimecode } from '../core/evaluator';
 import {
   buildContactSheetTimes,
+  buildGodotSkillExport,
   buildPerformanceJson,
   buildReadmeMarkdown,
+  buildSkillSchemaMarkdown,
   buildWindowsLauncherBat,
 } from '../core/exporter';
 import { type ImageCache, renderStageToCanvas } from '../core/stageRenderer';
@@ -114,11 +116,29 @@ export const ExportModal: React.FC<ExportModalProps> = ({ open, onClose, project
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [contactPreview, setContactPreview] = useState<string | null>(null);
+  const [exportFps, setExportFps] = useState<number>(project.stage.fps || 30);
+  const [embedAtlas, setEmbedAtlas] = useState<boolean>(false);
+  const [previewTab, setPreviewTab] = useState<'skill' | 'perf'>('skill');
+
+  useEffect(() => {
+    if (open) {
+      setExportFps(project.stage.fps || 30);
+    }
+  }, [open, project.stage.fps]);
 
   const perfJsonStr = useMemo(() => {
     if (!open) return '';
     return JSON.stringify(buildPerformanceJson(project), null, 2);
   }, [open, project]);
+
+  const skillJsonStr = useMemo(() => {
+    if (!open) return '';
+    return JSON.stringify(
+      buildGodotSkillExport(project, { embedAtlasDataUrls: embedAtlas }),
+      null,
+      2
+    );
+  }, [open, project, embedAtlas]);
 
   useEffect(() => {
     if (!open) return;
@@ -148,14 +168,33 @@ export const ExportModal: React.FC<ExportModalProps> = ({ open, onClose, project
     };
   }, [open, project, imageCache]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
-  const totalFrames = Math.round(project.stage.duration * project.stage.fps);
+  const totalFrames = Math.round(project.stage.duration * exportFps);
 
   const handleDownloadJson = () => {
     triggerDownload(
       new Blob([perfJsonStr], { type: 'application/json;charset=utf-8' }),
       'performance.json'
+    );
+  };
+
+  const handleDownloadSkillJson = () => {
+    triggerDownload(
+      new Blob([skillJsonStr], { type: 'application/json;charset=utf-8' }),
+      embedAtlas ? 'skill_performance_embedded.json' : 'skill_performance.json'
     );
   };
 
@@ -186,14 +225,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({ open, onClose, project
     );
   };
 
-  /** Export 1280x720 30fps H.264 MP4 via backend ffmpeg (or WebM fallback if offline) */
+  /** Export 1280x720 real-time aligned H.264 MP4 via backend ffmpeg (or WebM fallback if offline) */
   const handleExportVideo = async (variant: 'clean' | 'annotated') => {
     setError(null);
-    const fps = project.stage.fps || 30;
+    const fps = exportFps || 30;
     const width = project.stage.width || 1280;
     const height = project.stage.height || 720;
     const count = Math.round(project.stage.duration * fps);
-    const outName = `performance_${variant === 'clean' ? 'clean' : 'guides'}.mp4`;
+    const outName = `performance_${variant === 'clean' ? 'clean' : 'guides'}_${fps}fps.mp4`;
 
     const canvas = document.createElement('canvas');
     canvas.width = width;
@@ -305,6 +344,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({ open, onClose, project
     try {
       const zip = new JSZip();
       zip.file('performance.json', perfJsonStr);
+      zip.file(
+        embedAtlas ? 'skill_performance_embedded.json' : 'skill_performance.json',
+        skillJsonStr
+      );
+      zip.file('SCHEMA_技能演出协议.md', buildSkillSchemaMarkdown());
       zip.file(`${project.name}.ffrs-stage.json`, JSON.stringify(project, null, 2));
       zip.file('guide_points_auto.json', JSON.stringify(project.guides.auto, null, 2));
       zip.file('guides_manual.json', JSON.stringify(project.guides.manual, null, 2));
@@ -326,8 +370,16 @@ export const ExportModal: React.FC<ExportModalProps> = ({ open, onClose, project
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="导出演出包">
-      <div className="w-full max-w-3xl max-h-[90vh] flex flex-col bg-[#181c24] border border-[#2c3340] rounded-lg shadow-2xl overflow-hidden text-slate-200">
+    <div
+      className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="导出演出包"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="w-full max-w-3xl max-h-[85vh] flex flex-col bg-[#181c24] border border-[#2c3340] rounded-lg shadow-2xl overflow-hidden text-slate-200">
         <div className="flex items-center justify-between px-4 py-3 border-b border-[#262c38] shrink-0">
           <div className="flex items-center gap-2 font-medium text-sm">
             <Package className="w-4 h-4 text-blue-400" />
@@ -344,20 +396,46 @@ export const ExportModal: React.FC<ExportModalProps> = ({ open, onClose, project
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4 text-xs">
-          {/* Summary */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-300 bg-[#12161d] border border-[#252c38] rounded px-3 py-2 font-mono-num">
-            <span>规格：{project.stage.width}×{project.stage.height}</span>
-            <span>帧率：{project.stage.fps}fps</span>
-            <span>时长：{project.stage.duration}s（{totalFrames} 帧）</span>
-            <span>音频：无音频</span>
-            <span className={hasFfmpeg ? 'text-emerald-400' : 'text-amber-300'}>
-              {hasFfmpeg === null
-                ? '检测编码器...'
-                : hasFfmpeg
-                ? '已就绪：ffmpeg H.264 MP4'
-                : '离线模式：WebM 录制兜底'}
-            </span>
+          {/* Summary & Export FPS Control */}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-slate-300 bg-[#12161d] border border-[#252c38] rounded px-3 py-2 font-mono-num">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span>规格：{project.stage.width}×{project.stage.height}</span>
+              <span>真实时长：{project.stage.duration}s（导出 {totalFrames} 帧）</span>
+              <span>音频：无音频</span>
+              <span className={hasFfmpeg ? 'text-emerald-400' : 'text-amber-300'}>
+                {hasFfmpeg === null
+                  ? '检测编码器...'
+                  : hasFfmpeg
+                  ? '已就绪：ffmpeg H.264 MP4'
+                  : '离线模式：WebM 录制兜底'}
+              </span>
+            </div>
+            <label className="flex items-center gap-1.5 text-[11px] text-slate-200">
+              <span>导出帧率</span>
+              <select
+                value={exportFps}
+                onChange={(e) => setExportFps(Number(e.target.value) || 30)}
+                data-testid="export-fps-select"
+                className="bg-[#0f1217] border border-[#2d3442] rounded px-2 py-0.5 text-cyan-300 font-mono-num"
+              >
+                {[6, 12, 24, 30, 60].map((v) => (
+                  <option key={v} value={v}>
+                    {v}fps ({Math.round(project.stage.duration * v)}帧)
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
+
+          <label className="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={embedAtlas}
+              onChange={(e) => setEmbedAtlas(e.target.checked)}
+              className="accent-cyan-500"
+            />
+            <span>skill_performance.json 内嵌图集 DataURL（适合单文件离线交接，体积会变大）</span>
+          </label>
 
           {/* Primary Export Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -368,8 +446,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({ open, onClose, project
             >
               <Film className="w-5 h-5 text-blue-400 shrink-0" />
               <div>
-                <div className="font-medium text-slate-100">导出干净版视频 (MP4)</div>
-                <div className="text-[11px] text-slate-400">不含辅助线，1280×720 / 30fps / 无音频</div>
+                <div className="font-medium text-slate-100">导出干净版视频 (MP4 · {exportFps}fps)</div>
+                <div className="text-[11px] text-slate-400">按真实秒对齐，共 {totalFrames} 帧 / 无音频</div>
               </div>
             </button>
 
@@ -380,8 +458,21 @@ export const ExportModal: React.FC<ExportModalProps> = ({ open, onClose, project
             >
               <Film className="w-5 h-5 text-cyan-400 shrink-0" />
               <div>
-                <div className="font-medium text-slate-100">导出带辅助说明版视频 (MP4)</div>
+                <div className="font-medium text-slate-100">导出带辅助说明版视频 (MP4 · {exportFps}fps)</div>
                 <div className="text-[11px] text-slate-400">含地线/高度尺/脚点/武器线/A-H-C/帧号</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDownloadSkillJson}
+              data-testid="btn-download-skill-json"
+              className="flex items-center gap-2.5 p-3 rounded border border-cyan-500/40 bg-[#1a2430] hover:border-cyan-400 text-left transition-colors"
+            >
+              <FileJson className="w-5 h-5 text-cyan-300 shrink-0" />
+              <div>
+                <div className="font-medium text-white">下载 skill_performance.json</div>
+                <div className="text-[11px] text-cyan-200/80">Godot 4.7.2 · ffrs.skill_performance v1</div>
               </div>
             </button>
 
@@ -392,20 +483,20 @@ export const ExportModal: React.FC<ExportModalProps> = ({ open, onClose, project
             >
               <FileJson className="w-5 h-5 text-emerald-400 shrink-0" />
               <div>
-                <div className="font-medium text-slate-100">下载 performance.json</div>
-                <div className="text-[11px] text-slate-400">自包含时间轴、锚点与投射物参数</div>
+                <div className="font-medium text-slate-100">下载 performance.json（兼容旧版）</div>
+                <div className="text-[11px] text-slate-400">含逐格时长与锚点数据</div>
               </div>
             </button>
 
             <button
               type="button"
               onClick={handleDownloadContactSheet}
-              className="flex items-center gap-2.5 p-3 rounded border border-[#2c3442] bg-[#1e232e] hover:border-amber-500/60 text-left transition-colors"
+              className="flex items-center gap-2.5 p-3 rounded border border-[#2c3442] bg-[#1e232e] hover:border-amber-500/60 text-left transition-colors sm:col-span-2"
             >
               <Grid className="w-5 h-5 text-amber-400 shrink-0" />
               <div>
                 <div className="font-medium text-slate-100">下载关键帧联系表 (PNG)</div>
-                <div className="text-[11px] text-slate-400">附时间、30fps 成片帧与源动作帧号</div>
+                <div className="text-[11px] text-slate-400">附时间、成片帧与源动作帧号</div>
               </div>
             </button>
           </div>
@@ -442,9 +533,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({ open, onClose, project
             </div>
           )}
           {error && (
-            <div className="flex items-center gap-2 p-2.5 rounded bg-red-950/50 border border-red-500/30 text-red-200">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
+            <div className="flex items-start gap-2 p-2.5 rounded bg-red-950/50 border border-red-500/30 text-red-200 max-h-24 overflow-y-auto break-words">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span className="min-w-0">{error}</span>
             </div>
           )}
 
@@ -462,10 +553,34 @@ export const ExportModal: React.FC<ExportModalProps> = ({ open, onClose, project
 
           {/* Schema Preview */}
           <div className="space-y-1.5">
-            <div className="text-[11px] text-slate-400">performance.json 预览（前 2200 字符）</div>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setPreviewTab('skill')}
+                  className={`px-2 py-0.5 rounded text-[11px] ${
+                    previewTab === 'skill' ? 'bg-cyan-600/30 text-cyan-200' : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  skill_performance.json
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewTab('perf')}
+                  className={`px-2 py-0.5 rounded text-[11px] ${
+                    previewTab === 'perf' ? 'bg-emerald-600/30 text-emerald-200' : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  performance.json
+                </button>
+              </div>
+              <span className="text-[10px] text-slate-500">预览前 2400 字符</span>
+            </div>
             <pre className="p-3 rounded bg-[#0f1217] border border-[#262c38] font-mono-num text-[11px] text-slate-300 overflow-x-auto max-h-48">
-              {perfJsonStr.slice(0, 2200)}
-              {perfJsonStr.length > 2200 ? '\n... (完整内容请下载查看)' : ''}
+              {(previewTab === 'skill' ? skillJsonStr : perfJsonStr).slice(0, 2400)}
+              {(previewTab === 'skill' ? skillJsonStr : perfJsonStr).length > 2400
+                ? '\n... (完整内容请下载查看)'
+                : ''}
             </pre>
           </div>
         </div>

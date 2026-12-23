@@ -32,6 +32,11 @@ function drawDefaultBackdrop(
   groundY: number,
   bgColor: string
 ) {
+  if (!bgColor || bgColor === '#000000' || bgColor === '#000') {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, width, height);
+    return;
+  }
   const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
   skyGrad.addColorStop(0, bgColor || '#0f131b');
   skyGrad.addColorStop(0.65, '#19202e');
@@ -77,6 +82,50 @@ function drawDefaultBackdrop(
   }
 }
 
+export interface ObjectSelectionBox {
+  cx: number;
+  cy: number;
+  halfW: number;
+  halfH: number;
+  rotationRad: number;
+  handles: {
+    top: { x: number; y: number };
+    bottom: { x: number; y: number };
+    left: { x: number; y: number };
+    right: { x: number; y: number };
+    rotate: { x: number; y: number };
+  };
+}
+
+/** Shared geometry helper for dashed selection box, 4 midpoint scale handles, and rotation knob */
+export function getObjectSelectionBox(obj: EvaluatedObjectState): ObjectSelectionBox {
+  const halfW = Math.max(28, (obj.cellWidth * 0.28) * Math.max(0.1, obj.scale));
+  const halfH = Math.max(36, (obj.cellHeight * 0.34) * Math.max(0.1, obj.scale));
+  const cx = obj.x;
+  const cy = obj.y - halfH;
+  const rotRad = ((obj.rotationDeg ?? 0) * Math.PI) / 180;
+  const cos = Math.cos(rotRad);
+  const sin = Math.sin(rotRad);
+  const toWorld = (lx: number, ly: number) => ({
+    x: cx + lx * cos - ly * sin,
+    y: cy + lx * sin + ly * cos,
+  });
+  return {
+    cx,
+    cy,
+    halfW,
+    halfH,
+    rotationRad: rotRad,
+    handles: {
+      top: toWorld(0, -halfH),
+      bottom: toWorld(0, halfH),
+      left: toWorld(-halfW, 0),
+      right: toWorld(halfW, 0),
+      rotate: toWorld(0, -halfH - 26),
+    },
+  };
+}
+
 /**
  * Draw a single sprite frame (either from atlas PNG or loose frame PNG array).
  * If missing/empty, honestly renders a labeled wireframe placeholder box.
@@ -93,10 +142,21 @@ function drawSpriteFrame(
   scale: number,
   flashAmount: number,
   cache: ImageCache,
-  opacity = 1
+  opacity = 1,
+  flipY = false,
+  rotationDeg = 0
 ) {
   const asset = project.assets[assetId];
-  const action = actionName ? asset?.actions[actionName] : undefined;
+  // Fallback to default/idle or first available action so newly imported assets never falsely show 缺失素材
+  const resolvedActionName =
+    actionName && asset?.actions[actionName]
+      ? actionName
+      : asset?.actions.idle
+        ? 'idle'
+        : asset
+          ? Object.keys(asset.actions)[0] ?? null
+          : null;
+  const action = resolvedActionName ? asset?.actions[resolvedActionName] : undefined;
   const cellW = action?.cellWidth ?? 320;
   const cellH = action?.cellHeight ?? 320;
   const anchor = action?.anchor ?? { x: cellW / 2, y: Math.round(cellH * 0.8125) };
@@ -104,16 +164,25 @@ function drawSpriteFrame(
   ctx.save();
   ctx.globalAlpha = opacity;
   ctx.translate(x, y);
-  ctx.scale(flip ? -scale : scale, scale);
 
-  const frameRect = action?.frames[sourceFrame];
-  const looseImgs = cache.frames[`${assetId}::${actionName}`];
-  const looseImg = looseImgs?.[sourceFrame];
+  // Rotate around visual center offset
+  if (rotationDeg !== 0) {
+    const centerDy = -Math.max(36, cellH * 0.34) * scale;
+    ctx.translate(0, centerDy);
+    ctx.rotate((rotationDeg * Math.PI) / 180);
+    ctx.translate(0, -centerDy);
+  }
+
+  ctx.scale(flip ? -scale : scale, flipY ? -scale : scale);
+
+  const safeFrame = Math.max(0, Math.min(Math.max(0, (action?.frameCount ?? 1) - 1), sourceFrame));
+  const frameRect = action?.frames[safeFrame];
+  const looseImgs = resolvedActionName ? cache.frames[`${assetId}::${resolvedActionName}`] : undefined;
+  const looseImg = looseImgs?.[safeFrame] ?? looseImgs?.[0];
   const atlasImg = cache.atlases[assetId];
 
   let drew = false;
   if (frameRect?.empty) {
-    // Honest empty frame indicator (visible subtly in editor/annotated mode)
     ctx.strokeStyle = 'rgba(239, 68, 68, 0.55)';
     ctx.setLineDash([5, 5]);
     ctx.lineWidth = 1.5;
@@ -122,9 +191,10 @@ function drawSpriteFrame(
     ctx.fillStyle = 'rgba(248, 113, 113, 0.85)';
     ctx.font = 'bold 12px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`空帧 #${sourceFrame}`, 0, -anchor.y + 190);
+    ctx.fillText(`空帧 #${safeFrame}`, 0, -anchor.y + 190);
     drew = true;
   } else if (looseImg && looseImg.complete && looseImg.naturalWidth > 0) {
+    ctx.imageSmoothingEnabled = false;
     ctx.drawImage(looseImg, -anchor.x, -anchor.y, cellW, cellH);
     drew = true;
   } else if (atlasImg && atlasImg.complete && atlasImg.naturalWidth > 0 && frameRect) {
@@ -230,6 +300,23 @@ export function renderStageToCanvas(
     }
 
     if (cfg.showGround) {
+      const gy2 = project.stage.ground_y_2 ?? 500;
+      // 后景地线 (默认 500)
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+      ctx.lineWidth = Math.max(1.2, cfg.lineWidth - 0.5);
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(0, gy2);
+      ctx.lineTo(width, gy2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.font = 'bold 11px "JetBrains Mono", monospace';
+      ctx.fillText(`后排地线 Y2 = ${gy2}（两侧可上4单位）`, 12, gy2 - 6);
+      ctx.restore();
+
+      // 前景地线 (默认 620)
       ctx.strokeStyle = cfg.groundColor || '#64748b';
       ctx.lineWidth = Math.max(1.5, cfg.lineWidth);
       ctx.beginPath();
@@ -238,7 +325,7 @@ export function renderStageToCanvas(
       ctx.stroke();
       ctx.fillStyle = '#cbd5e1';
       ctx.font = 'bold 11px "JetBrains Mono", monospace';
-      ctx.fillText(`地线 GROUND_Y = ${ground_y}`, 12, ground_y + 16);
+      ctx.fillText(`前排地线 Y1 = ${ground_y}（两侧可上4单位）`, 12, ground_y + 16);
     }
 
     if (cfg.showCenterLine) {
@@ -302,21 +389,56 @@ export function renderStageToCanvas(
         obj.flip,
         obj.scale,
         obj.flashAmount,
-        cache
+        cache,
+        1,
+        Boolean(obj.flipY),
+        obj.rotationDeg ?? 0
       );
 
-      // Selected reticle (editor only, never in clean video)
+      // Selected dashed box + 4 edge midpoint aspect-locked scale handles + rotation knob
       if (options.interactiveHandles && options.selectedObjectId === obj.id) {
+        const box = getObjectSelectionBox(obj);
         ctx.save();
-        ctx.strokeStyle = 'rgba(59, 130, 246, 0.75)';
+        ctx.translate(box.cx, box.cy);
+        ctx.rotate(box.rotationRad);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)';
         ctx.lineWidth = 1.5;
-        ctx.setLineDash([4, 4]);
-        ctx.strokeRect(
-          obj.x - 86 * obj.scale,
-          obj.y - 180 * obj.scale,
-          172 * obj.scale,
-          192 * obj.scale
-        );
+        ctx.setLineDash([5, 4]);
+        ctx.strokeRect(-box.halfW, -box.halfH, box.halfW * 2, box.halfH * 2);
+        ctx.setLineDash([]);
+
+        // Stem to top rotation handle
+        ctx.beginPath();
+        ctx.moveTo(0, -box.halfH);
+        ctx.lineTo(0, -box.halfH - 22);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+        ctx.restore();
+
+        // 4 midpoint scale dots (locked aspect ratio)
+        const scaleDots = [box.handles.top, box.handles.bottom, box.handles.left, box.handles.right];
+        for (const p of scaleDots) {
+          ctx.save();
+          ctx.fillStyle = '#38bdf8';
+          ctx.strokeStyle = '#0b1220';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Top 360° rotate knob
+        ctx.save();
+        ctx.fillStyle = '#fbbf24';
+        ctx.strokeStyle = '#0b1220';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(box.handles.rotate.x, box.handles.rotate.y, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
         ctx.restore();
       }
     } else {
@@ -398,104 +520,22 @@ export function renderStageToCanvas(
       }
     }
 
-    // 4b. Per-object non-disappearing Foot points (cyan) & Weapon midlines (magenta)
+    // 4b. Per-object clean text annotations (foot dots & weapon midlines removed per workbench redesign)
     for (const obj of frame.objects) {
       if (!obj.visible) continue;
 
-      const isMissingOrSuspect = obj.guideStatus === 'missing' || obj.guideStatus === 'suspect';
-
-      if (cfg.showWeaponLine && obj.weaponStageLine) {
-        const [p0, p1] = obj.weaponStageLine;
-        ctx.save();
-        ctx.strokeStyle = cfg.weaponColor || '#e879f9';
-        ctx.lineWidth = Math.max(2, cfg.lineWidth + 0.5);
-        if (obj.guideSource !== 'manual' && obj.guideSource !== 'auto') {
-          ctx.setLineDash([5, 4]);
-        }
-        ctx.beginPath();
-        ctx.moveTo(p0.x, p0.y);
-        ctx.lineTo(p1.x, p1.y);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        for (const pt of [p0, p1]) {
-          ctx.fillStyle = cfg.weaponColor || '#e879f9';
-          ctx.strokeStyle = '#0f172a';
-          ctx.lineWidth = 1.8;
-          ctx.beginPath();
-          ctx.arc(pt.x, pt.y, 5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
-
-      if (cfg.showFootPoints && obj.footStagePoints.length > 0) {
-        ctx.save();
-        // Horizontal connector if two foot points exist
-        if (obj.footStagePoints.length >= 2) {
-          ctx.strokeStyle = isMissingOrSuspect ? '#f59e0b' : cfg.footColor || '#22d3ee';
-          ctx.lineWidth = 1.5;
-          if (obj.guideSource !== 'manual' && obj.guideSource !== 'auto') {
-            ctx.setLineDash([3, 3]);
-          }
-          ctx.beginPath();
-          ctx.moveTo(obj.footStagePoints[0].x, obj.footStagePoints[0].y);
-          ctx.lineTo(obj.footStagePoints[1].x, obj.footStagePoints[1].y);
-          ctx.stroke();
-          ctx.setLineDash([]);
-        }
-        obj.footStagePoints.forEach((pt, idx) => {
-          const fill =
-            obj.guideStatus === 'manual'
-              ? '#10b981'
-              : isMissingOrSuspect
-              ? '#f59e0b'
-              : cfg.footColor || '#22d3ee';
-          ctx.fillStyle = fill;
-          ctx.strokeStyle = '#0f172a';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-
-          // Crosshair inside dot for pixel-precision patching
-          ctx.fillStyle = '#0f172a';
-          ctx.fillRect(pt.x - 1, pt.y - 1, 2, 2);
-
-          if (options.interactiveHandles && options.selectedObjectId === obj.id) {
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 10px monospace';
-            ctx.fillText(`F${idx + 1}`, pt.x + 8, pt.y + 4);
-          }
-        });
-        ctx.restore();
-      }
-
-      // Per-object annotation tag
       if (cfg.showLabels) {
         ctx.save();
-        const tag = `${obj.id} · ${obj.actionName ?? '-'} #${obj.sourceFrame} (${obj.sourceFps}fps)${
-          obj.guideStatus === 'manual'
-            ? ' [已手补]'
-            : isMissingOrSuspect
-            ? ' [待补锚点]'
-            : ''
-        }`;
+        const tag = `${obj.id} · ${obj.actionName ?? '-'} #${obj.sourceFrame}`;
         ctx.font = '11px "JetBrains Mono", monospace';
         const tw = ctx.measureText(tag).width + 12;
         const tx = Math.max(8, Math.min(width - tw - 8, obj.x - tw / 2));
         const ty = Math.max(28, obj.y - 196 * obj.scale);
-        ctx.fillStyle = isMissingOrSuspect
-          ? 'rgba(120, 53, 15, 0.88)'
-          : obj.guideStatus === 'manual'
-          ? 'rgba(6, 78, 59, 0.88)'
-          : 'rgba(15, 23, 42, 0.82)';
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
         ctx.beginPath();
         ctx.roundRect(tx, ty - 14, tw, 20, 4);
         ctx.fill();
-        ctx.fillStyle = isMissingOrSuspect ? '#fde68a' : obj.guideStatus === 'manual' ? '#a7f3d0' : '#e2e8f0';
+        ctx.fillStyle = '#e2e8f0';
         ctx.fillText(tag, tx + 6, ty);
         ctx.restore();
       }
@@ -515,11 +555,6 @@ export function renderStageToCanvas(
         14,
         18
       );
-      if (frame.warnings.length > 0) {
-        ctx.fillStyle = '#fbbf24';
-        ctx.textAlign = 'right';
-        ctx.fillText(`⚠ 当前帧有 ${frame.warnings.length} 处锚点待人工核对（已兜底显示）`, width - 14, 18);
-      }
       ctx.restore();
     }
   }
