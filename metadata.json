@@ -1,0 +1,6 @@
+{
+  "name": "FFRS 2D 战斗演出工坊",
+  "description": "离线可视化 2D 战斗演出编辑器：导入素材、30fps 时间轴编排、手工补脚点与武器锚点、A-H-C 投射物抛物线配置，并导出 performance.json、干净版与带辅助版视频及工程包。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

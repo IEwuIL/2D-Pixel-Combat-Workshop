@@ -1,0 +1,71 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --studio-bg: #111317;
+    --studio-panel: #171a20;
+    --studio-elevated: #1e222a;
+    --studio-border: #2a2f3a;
+    --studio-text: #e6eaf2;
+    --studio-muted: #8b95a7;
+    --studio-accent: #3b82f6;
+    --guide-foot: #22d3ee;
+    --guide-weapon: #e879f9;
+    --guide-warn: #f59e0b;
+    --guide-err: #ef4444;
+    --guide-ok: #10b981;
+  }
+
+  * {
+    box-sizing: border-box;
+    border-color: var(--studio-border);
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: var(--studio-bg);
+    color: var(--studio-text);
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, -apple-system, sans-serif;
+  }
+}
+
+.font-mono-num {
+  font-family: "JetBrains Mono", "SFMono-Regular", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom subtle scrollbars for darkroom IDE panels */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #13161b;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #303643;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #434b5c;
+}
+
+/* Checkerboard background behind transparent sprite thumbnails */
+.sprite-checker {
+  background-color: #161920;
+  background-image:
+    linear-gradient(45deg, #212630 25%, transparent 25%),
+    linear-gradient(-45deg, #212630 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #212630 75%),
+    linear-gradient(-45deg, transparent 75%, #212630 75%);
+  background-size: 12px 12px;
+  background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+}
